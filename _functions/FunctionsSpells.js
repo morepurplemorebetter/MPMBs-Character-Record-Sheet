@@ -3140,7 +3140,7 @@ function AskUserSpellSheet() {
 		dia.listBo = [];
 		dia.namesBo = [];
 		dia.keysBo = [];
-		var BonusFirstCols = [];
+		spCast.bonusFirstCols = [];
 		//now loop through all the bonus entries, if any
 		if (spCast.bonus) { for (var bKey in spCast.bonus) {
 			var GoAhead = true;
@@ -3190,7 +3190,7 @@ function AskUserSpellSheet() {
 						firstCol = firstCol.substring(0, /\(.\)|\d-\d/.test(firstCol) ? 3 : 2);
 					}
 					// Save the first column for referencing it later
-					BonusFirstCols.push(firstCol);
+					spCast.bonusFirstCols.push(firstCol);
 				}
 			}
 		} }
@@ -3248,7 +3248,6 @@ function AskUserSpellSheet() {
 			}
 			spCast.selectBo = dia.selectBo;
 			spCast.offsetBo = dia.offsetBo;
-			spCast.special = {}; // firstCol attribute of bonus spells
 			var boNmr = 0;
 			if (spCast.bonus) {for (var bKey in spCast.bonus) {
 				var spBonus = spCast.bonus[bKey];
@@ -3260,16 +3259,13 @@ function AskUserSpellSheet() {
 
 					var iterate = !spBonusi.times ? 1 : isArray(spBonusi.times) ? spBonusi.times[Math.min(spBonusi.times.length, spCast.level) - 1] : spBonusi.times; //if we have to apply this thing multiple times, do so
 					for (var y = 1; y <= iterate; y++) {
-						if (BonusFirstCols[boNmr]) {
-							// Those that have a special first column
-							spCast.special[dia.selectBo[boNmr]] = BonusFirstCols[boNmr];
-						} else if (SpellsList[dia.selectBo[boNmr]] && SpellsList[dia.selectBo[boNmr]].level === 0) { // First column not set for a cantrips
+						if (spCast.bonusFirstCols[boNmr] === undefined && SpellsList[dia.selectBo[boNmr]] && SpellsList[dia.selectBo[boNmr]].level === 0) { // First column not set for a cantrips
 							if (spCast.preparedCantrips && spCast.typeList !== 3) {
 								// If cantrips are also prepared and its first column isn't set, mark it as Always Prepared
-								spCast.special[dia.selectBo[boNmr]] = "markedbox";
+								spCast.bonusFirstCols[boNmr] = "markedbox";
 							} else if (spCast.typeList === 4) {
 								// If cantrips are not prepared, but doing a full list, mark it as At Will
-								spCast.special[dia.selectBo[boNmr]] = "atwill";
+								spCast.bonusFirstCols[boNmr] = "atwill";
 							}
 						}
 						spBonusi.selection[y - 1] = dia.selectBo[boNmr]; //set the selection(s)
@@ -3574,7 +3570,6 @@ function GenerateSpellSheet(GoOn) {
 		}
 
 		var alwaysPrepared = []; // Array of spells that are considered always prepared (i.e. `extra` spells). Cantrips in this array will be marked as At Will, or Always Prepared if cantrips can be prepared
-		var firstCols = spCast.special ? spCast.special : {};
 		var addExtra = { toFullList: false, toDisplayList: false };
 		var preparingCantrips = spCast.preparedCantrips && spCast.typeList !== 3;
 
@@ -3683,9 +3678,9 @@ function GenerateSpellSheet(GoOn) {
 			};
 		};
 
-		// Get a list of all the bonus spells that have a special first column other than always prepared or at will, because only those spells are allowed to exist multiple times on the spell sheet
-		var allowedDuplicateSpells = spCast.selectBo.filter(function (aSpell) {
-			return firstCols[aSpell] && !/^(atwill|(once(sr|lr|day)\+)?markedbox(_used)?)$/i.test(firstCols[aSpell]);
+		// Get a list of all the bonus spells that have a special first column other than always prepared or at will, because only those spells are allowed to exist multiple times on the spell sheet.
+		var allowedDuplicateSpells = spCast.selectBo.filter(function (n, idx) {
+			return spCast.bonusFirstCols[idx] && !/^(atwill|(once(sr|lr|day)\+)?markedbox(_used)?)$/.test(spCast.bonusFirstCols[idx]);
 		});
 		// Get an array of 12 arrays, one for each spell level, and 2 final ones for the psionic talents/disciplines
 		var orderedSpellList = OrderSpells(fullSpellList, "multi", true, spCast.selectBo, maxLvl, allowedDuplicateSpells);
@@ -3758,15 +3753,30 @@ function GenerateSpellSheet(GoOn) {
 			Value(prefixCurrent + "spells.remember." + lineCurrent, isPsionics + "setcaptions" + useCaptionFirstCol);
 			lineCurrent += 1;
 
+			var bonusSpellsCounts = {};
 			for (var y = 0; y < spArray.length; y++) {
 				var aSpell = spArray[y];
 				var oSpell = SpellsList[aSpell];
 				if (!oSpell) continue;
 				var preparedCantrip = oSpell.level === 0 && preparingCantrips;
 				var isBonusSpell = spCast.selectBo && spCast.selectBo.indexOf(aSpell) !== -1;
+				var bonusSpellFirstCol = "";
 				var isDuplicate = y && aSpell === spArray[y - 1];
 				var isRegularSpell = !isBonusSpell || isDuplicate;
-				var bonusSpellChecked = (bookCaster || knownCaster) && isBonusSpell && !isDuplicate;
+				if (isBonusSpell) {
+					// Get the right firstCol for the bonus spell, keeping in mind that multiple identical bonus spells can exist
+					var aBonusSpellIdx = spCast.selectBo.map(function (n, idx) {
+						return n === aSpell ? idx : -1;
+					}).filter(function (n) { return n !== -1; });
+					if (!bonusSpellsCounts[aSpell]) bonusSpellsCounts[aSpell] = 0;
+					if (isDuplicate) bonusSpellsCounts[aSpell] += 1;
+					if (aBonusSpellIdx[bonusSpellsCounts[aSpell]] !== undefined) {
+						var firstColIdx = aBonusSpellIdx[bonusSpellsCounts[aSpell]];
+						bonusSpellFirstCol = spCast.bonusFirstCols[firstColIdx];
+						isRegularSpell = false;
+					}
+				}
+				var bonusSpellChecked = (bookCaster || knownCaster) && isBonusSpell && !isRegularSpell;
 				//check if not at the end of the page and, if so, create a new page
 				if (lineCurrent > lineMax) AddPage();
 				// Set the first column
@@ -3774,9 +3784,9 @@ function GenerateSpellSheet(GoOn) {
 				if (isRegularSpell && alwaysPrepared.indexOf(aSpell) !== -1 && !preparedOnly) {
 					// Mark as Always Prepared if set to do so, unless only doing prepared spells or if it's a cantrip and cantrips are not set to be prepared
 					toCheck += oSpell.level === 0 && !preparedCantrip ? "atwill" : "markedbox";
-				} else if (isBonusSpell && !isDuplicate && firstCols[aSpell] && !(firstCols[aSpell] === "markedbox" && preparedOnly)) {
+				} else if (isBonusSpell && !isRegularSpell && bonusSpellFirstCol && !(bonusSpellFirstCol === "markedbox" && preparedOnly)) {
 					// Use the first column set for a bonus spell, unless it is an always prepared box and currently only doing prepared spells
-					toCheck += firstCols[aSpell];
+					toCheck += bonusSpellFirstCol;
 				} else if (oSpell.firstCol === undefined && (isPsionics || preparedCantrip || autoFirstColumn || bonusSpellChecked)) {
 					if (spCast.typeList === 4 || preparedCantrip) {
 						// Showing all spells (or cantrips), so mark the prepared ones with a checked box

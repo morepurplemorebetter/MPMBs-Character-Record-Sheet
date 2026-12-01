@@ -291,10 +291,6 @@ function setPrototypes() {
 	Array.prototype.replace = function (regexp_substr, newSubStr_function) {
 		return this.toString().replace(regexp_substr, newSubStr_function);
 	};
-	Array.prototype.search = function (regexpObj) {
-		// Used by older versions (v13.0.8 - 13.1.0), but kept for backwards compatibility
-		return this.find(regexpObj);
-	};
 	Array.prototype.find = function (regexpObj) {
 		if (regexpObj instanceof RegExp !== true) regexpObj = regexpObj.toString().RegEscape();
 		for (var i = 0; i < this.length; i++) {
@@ -302,6 +298,7 @@ function setPrototypes() {
 		}
 		return -1;
 	};
+	Array.prototype.search = Array.prototype.find; // Used by older versions (v13.0.8 - 13.1.0), thus kept for backwards compatibility
 	Array.prototype.findIndex = Array.prototype.findIndex || function (callback) {
 		if (this === null) {
 			throw new TypeError("Array.prototype.findIndex called on null or undefined");
@@ -1747,21 +1744,21 @@ function formatSpan(parentSpan, newText, formatChars, idx) {
 }
 // Pick out the formatting characters and create separate spans for them
 function richTextReduce(spans, span, idx, orig) {
+	// Get the formatting groups
+	var matches = span.text.match(/(([*_~#]+).+?\2)/g);
 	// Make sure line height is set
 	if (span.linespacing === undefined) span.linespacing = CurrentVars.linespacing !== undefined ? CurrentVars.linespacing : typePF ? 11 : 10;
 	/** On the Printer Friendly sheet:
 	 * Change line height for the first line so it can accommodate font size increase.
-	 * But only do this for lines with default line height and if the first paragraph
-	 * fits fully on the first line.
+	 * But only do this for lines with default line height, if the first paragraph
+	 * fits fully on the first line, and if they are set to increase font size.
 	 */
-	if (typePF && event.target.firstParagraph && event.target.firstLineOneParagraph && span.linespacing === 11) {
+	if (typePF && event.target.firstParagraph && event.target.firstLineOneParagraph && span.linespacing === 11 && matches && matches.find(/^[*_~]*#[^#]/) !== -1) {
 		span.linespacing = 7.25; // Slightly above default font size
 	}
 	if (idx !== orig.length - 1 && span.endParagraph && !/[\r\n]$/.test(span.text)) {
 		span.text += "\n";
 	}
-	// Get the formatting groups
-	var matches = span.text.match(/(([*_~#]+).+?\2)/g);
 	if (matches) {
 		var remainingText = span.text;
 		var i = 0;
@@ -1805,7 +1802,7 @@ function richTextReduce(spans, span, idx, orig) {
 		spans.push(span);
 	}
 	// Store if we are done with the first paragraph
-	if (event.target.firstParagraph && /[\r\n]$/.test(span.text)) event.target.firstParagraph = false;
+	if (event.target.firstParagraph && /\r|\n/.test(span.text)) event.target.firstParagraph = false;
 	return spans;
 }
 // Field Format event, i.e.: .setAction("Format", "formatRichText();");
@@ -1817,7 +1814,7 @@ function formatRichText() {
 		if (typePF) {
 			// Correct issue if the first line has its size increased (Printer Friendly only)
 			event.target.firstParagraph = true;
-			var firstPar = event.target.value.match(/^.*?(?=[\r\n]|$)/);
+			var firstPar = event.richValue[0] ? event.richValue[0].text.replace(/[\n\r]$/, "") : false;
 			if (!event.target.charsPerLine) {
 				event.target.charsPerLine = 75;
 				var rect = false;
@@ -1832,7 +1829,7 @@ function formatRichText() {
 				// If we have dimensions, roughly estimate the amount of characters on the first line
 				if (rect) event.target.charsPerLine = Math.floor(( rect[2] - rect[0] ) / 3.25);
 			}
-			event.target.firstLineOneParagraph = firstPar && firstPar[0].length < event.target.charsPerLine;
+			event.target.firstLineOneParagraph = firstPar && firstPar.length < event.target.charsPerLine;
 		}
 		// Format the rich text using the formatting characters
 		var spans = event.richValue.reduce(richTextReduce, []);

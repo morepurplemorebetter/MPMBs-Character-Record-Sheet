@@ -2998,7 +2998,7 @@ function FindWeapons(ArrayNmbr) {
 			0,    //1 the magical bonus
 			true, //2 whether to add the ability modifier to damage or not
 			"",   //3 the spell/cantrip this attack refers to
-			[],    //4 if a spell/cantrip, this will be an array of the classes on which spell list this attack is
+			[],   //4 if a spell/cantrip, this will be an array of the classes on which spell list this attack is
 		];
 
 		var aWea = WeaponsList[tempArray[j][0]];
@@ -5295,7 +5295,8 @@ function ApplyFeat(input, FldNmbr) {
 
 		// Set the field description/calculation
 		if (theFeat.calculate) {
-			var theCalc = What("Unit System") === "imperial" ? theFeat.calculate : ConvertToMetric(theFeat.calculate, 0.5);
+			var theCalc = What("Unit System") === "imperial" ? theFeat.calculate :
+				convertUnitSystem({ toSystem: "metric", string: theFeat.calculate, rounding: 0.5, ignoreShorthand: true });
 			tDoc.getField(Fflds[2]).setAction("Calculate", theCalc);
 		}
 
@@ -9229,6 +9230,7 @@ function convertUnitSystem(inputObject) {
 	var rounding = !isNaN(inputObject.rounding) ? Number(inputObject.rounding) : 1;
 	var exact = !!inputObject.exact;
 	var toShorthand = !!inputObject.toShorthand;
+	var ignoreShorthand = !!inputObject.ignoreShorthand;
 	var forceDecimalSeparator = !inputObject.useSetDecimalSeparator ? "." : false;
 
 	switch (toSystem.toLowerCase()) {
@@ -9298,6 +9300,9 @@ function convertUnitSystem(inputObject) {
 
 			// If this doesn't have a unit and is an integer (no decimals) without a thousands separator or a unicode fraction, skip it
 			if (!orgUnit && (!/\.|,/.test(orgAmount) || /^[\xBC-\xBE\u2153-\u2154] $/.test(measurements[i]))) continue;
+
+			// Do not convert if set to ignore shorthand units and this is one of those
+			if (ignoreShorthand && (orgUnit === "'" || orgUnit === '"')) continue;
 
 			// Check if this isn't written as a fraction using a forward slash
 			var fraction = orgAmount.match(/(-?\d+\.?\d*)\/(-?\d+\.?\d*)/);

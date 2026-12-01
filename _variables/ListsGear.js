@@ -1609,7 +1609,7 @@ var Base_GearList = {
 	},
 	"pouch": {
 		infoname: "Pouch [5 sp]",
-		name: "Pou\uFEFFch",
+		name: "Pouch",
 		amount: "",
 		weight: 1,
 	},

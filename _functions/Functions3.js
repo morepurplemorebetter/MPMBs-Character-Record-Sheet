@@ -2867,7 +2867,8 @@ function ApplyMagicItem(input, FldNmbr) {
 
 		// Set the field calculation
 		if (theMI.calculate) {
-			var theCalc = What("Unit System") === "imperial" ? theMI.calculate : ConvertToMetric(theMI.calculate, 0.5);
+			var theCalc = What("Unit System") === "imperial" ? theMI.calculate :
+				convertUnitSystem({ toSystem: "metric", string: theMI.calculate, rounding: 0.5, ignoreShorthand: true });
 			tDoc.getField(MIflds[2]).setAction("Calculate", theCalc);
 		}
 

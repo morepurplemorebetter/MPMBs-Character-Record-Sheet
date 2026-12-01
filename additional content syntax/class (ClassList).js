@@ -543,7 +543,7 @@ ClassList["purplemancer"] = {
 		default spell slot table (i.e. the Multiclass Spellcaster table).
 		Use 1 for a full caster (e.g. Cleric), 2 for a half caster (e.g. Paladin),
 		and 3 for a one-third caster (e.g. Eldritch Knight).
-		This can be any positive number.
+		This can be any positive number (i.e. bigger than 0).
 	2. string
 		The name of a spell slot table, followed by the number to divide the class level by.
 		If the string contains no number, the sheet will divide the class level by 1.
