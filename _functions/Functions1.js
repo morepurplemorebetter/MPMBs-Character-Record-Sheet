@@ -4439,7 +4439,7 @@ function BackgroundOptions() {
 		AddString("Personality Trait", CurrentBackground.trait[MenuSelection[1]], " ");
 	} else if (MenuSelection[0] === "ideal") {
 		var bckgrndIdeal = CurrentBackground.ideal[MenuSelection[1]];
-		var idealRichText = isArray(bckgrndIdeal) ? bckgrndIdeal[1].replace(bckgrndIdeal[0], "**" + bckgrndIdeal[0] + "**") : bckgrndIdeal;
+		var idealRichText = isArray(bckgrndIdeal) ? bckgrndIdeal[1].replace(bckgrndIdeal[0], "**" + bckgrndIdeal[0] + "**").replace("**: ", "**. ") : bckgrndIdeal;
 		Value("Ideal", idealRichText);
 	} else if (MenuSelection[0] === "bond") {
 		Value("Bond", CurrentBackground.bond[MenuSelection[1]]);
