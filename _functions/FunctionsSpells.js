@@ -133,35 +133,16 @@ function GetSpellObject(theSpl, theCast, firstCol, isDuplicate, tooltipOnly) {
 		aSpell.changesObj["Magic Item"] = "\n \u2022 Spells cast by magic items don't require any components except the magic item itself, unless otherwise specified in the magic item's description.";
 	}
 	// Apply spell overrides for this CurrentSpells entry
-	if (aCast && aCast.spellAttrOverride && aCast.spellAttrOverride[theSpl]) {
-		var theOver = aCast.spellAttrOverride[theSpl];
-		var overrideType = theOver.affectsDuplicates ? theOver.affectsDuplicates : "firstonly";
-		var applyOverride = false;
-		switch (overrideType.toLowerCase()) {
-			default:
-			case "firstOnly":
-				applyOverride = !isDuplicate;
-				break;
-			case "bonus":
-				applyOverride = isBonusSpell;
-				break;
-			case "regular":
-				applyOverride = !isBonusSpell;
-				break;
-			case "all":
-				applyOverride = true;
-				break;
-		}
-		if (applyOverride) {
-			for (var key in theOver) {
-				if (key == "changesObj") {
-					for (var changeO in theOver[key]) {
-						aSpell.changesObj[changeO] = theOver.changesObj[changeO];
-					}
-					continue;
+	var override = GetSpellOverride(theSpl, aCast, isDuplicate);
+	if (override) {
+		for (var key in override) {
+			if (key == "changesObj") {
+				for (var changeO in override[key]) {
+					aSpell.changesObj[changeO] = override.changesObj[changeO];
 				}
-				aSpell[key] = theOver[key];
+				continue;
 			}
+			aSpell[key] = override[key];
 		}
 	}
 	// If this spell is gained from an item, feat, or race, remove scaling effects
@@ -286,6 +267,32 @@ function GetSpellObject(theSpl, theCast, firstCol, isDuplicate, tooltipOnly) {
 	aSpell.tooltipSource = stringSource(aSpell, "full,page,multi");
 
 	return aSpell;
+}
+
+// See if there is an override for the spell that should be applied
+function GetSpellOverride(sSpell, oCast, isDuplicate) {
+	if (!oCast || !oCast.spellAttrOverride) return false;
+	var overrideObj = oCast.spellAttrOverride[sSpell];
+	if (!overrideObj) return false;
+	var isBonusSpell = !isDuplicate && oCast.selectBo && oCast.selectBo.indexOf(sSpell) !== -1;
+	var overrideType = overrideObj.affectsDuplicates ? overrideObj.affectsDuplicates : "firstonly";
+	var applyOverride = false;
+	switch (overrideType.toLowerCase()) {
+		default:
+		case "firstonly":
+			applyOverride = !isDuplicate;
+			break;
+		case "bonus":
+			applyOverride = isBonusSpell;
+			break;
+		case "regular":
+			applyOverride = !isBonusSpell;
+			break;
+		case "all":
+			applyOverride = true;
+			break;
+	}
+	return applyOverride ? overrideObj : false;
 }
 
 // under certain conditions, the range of a spell might not fit
@@ -3761,7 +3768,7 @@ function GenerateSpellSheet(GoOn) {
 				var preparedCantrip = oSpell.level === 0 && preparingCantrips;
 				var isBonusSpell = spCast.selectBo && spCast.selectBo.indexOf(aSpell) !== -1;
 				var bonusSpellFirstCol = "";
-				var isDuplicate = y && aSpell === spArray[y - 1];
+				var isDuplicate = y && spArray[y - 1].indexOf(aSpell) === 0; // ook voorgaande dependencies moeten matchen
 				var isRegularSpell = !isBonusSpell || isDuplicate;
 				if (isBonusSpell) {
 					// Get the right firstCol for the bonus spell, keeping in mind that multiple identical bonus spells can exist
@@ -5684,12 +5691,15 @@ function amendPsionicsToSpellsList() {
 function addSpellDependencies(spArr, oCast) {
 	if (CurrentCasters.useDependencies === false) return spArr;
 	var returnArray = [];
-	spArr.forEach(function (sp) {
+	spArr.forEach(function (sp, idx) {
 		if (SpellsList[sp]) {
 			returnArray.push(sp);
 			var useDependencies = SpellsList[sp].dependencies;
-			if (oCast && oCast.spellAttrOverride && oCast.spellAttrOverride[sp] && oCast.spellAttrOverride[sp].dependencies !== undefined) {
-				useDependencies = oCast.spellAttrOverride[sp].dependencies;
+			// Dependencies can be overwritten with spellChanges
+			var isDuplicate = spArr.indexOf(sp) !== idx;
+			var override = GetSpellOverride(sp, oCast, isDuplicate);
+			if (override && override.dependencies !== undefined) {
+				useDependencies = override.dependencies;
 			}
 			if (useDependencies && isArray(useDependencies)) {
 				returnArray = returnArray.concat(useDependencies);
@@ -6091,8 +6101,8 @@ function genericSpellDmgEdit(spellKey, spellObj, dmgType, ability, notMultiple, 
 		}
 		// Get each part of the string
 		var useMatchDie = useMatch[1 + offsetMatch];
-		var useMatchPre = useMatch.slice(1, 1 + offsetMatch);
-		var useMatchPost = useMatch.slice(2 + offsetMatch, useMatch.length);
+		var useMatchPre = useMatch.slice(1, 1 + offsetMatch).join("");
+		var useMatchPost = useMatch.slice(2 + offsetMatch, useMatch.length).join("");
 		// Find the same die (if isDieType) or a number being added (if !isDieType)
 		var rRegex = isDieType ? RegExp("(.*?)(\\d" + (onceExists ? "*" : "+") + ")(d" + addDieType[2] + ".*)", "i") : /(.*[\+\-]|^)(\d+(?!d|\d))(.*)/;
 		var rRxMatch = useMatchDie.match(rRegex);

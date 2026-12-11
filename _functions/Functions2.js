@@ -7333,7 +7333,7 @@ function setOtherWeaponProfsManual() {
 		var aWea = othWeaArr[i];
 		if (!aWea) continue;
 		// first test if this same name doesn't already exist by the regularly added stuff
-		var testRegExp = RegExp("\\b" + aWea + "\\b", "i");
+		var testRegExp = RegExp("\\b" + aWea.RegEscape() + "\\b", "i");
 		var isKnownProf = iSet.finalNamesNotManual.some(function (wea) { return testRegExp.test(wea) });
 		if (isKnownProf) continue;
 		// then test if the weapon key is not already known
