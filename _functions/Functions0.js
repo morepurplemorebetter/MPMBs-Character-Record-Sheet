@@ -79,7 +79,7 @@ function Checkbox(field, FldValue, tooltip, submitNm) {
 };
 
 function desc(arr, joinStr, preStr) {
-	joinStr = joinStr ? joinStr : "\n";
+	joinStr = joinStr ? joinStr : "\n   ";
 	if (preStr === undefined) preStr = joinStr;
 	var text = !isArray(arr) ? arr : arr.reduce( function (renderDescription, n) {
 		var joiner = renderDescription ? joinStr : "";
